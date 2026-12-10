@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 
 ARG \
-    BASE_IMAGE
-
+    BASE_IMAGE \
+ \
+    GIT_SHA
 FROM ${BASE_IMAGE}
 
 LABEL \
@@ -17,26 +18,27 @@ LABEL \
         org.opencontainers.image.vendor="Nfrastack <https://www.nfrastack.com>" \
         org.opencontainers.image.licenses="MIT"
 
-COPY CHANGELOG.md /usr/src/container/CHANGELOG.md
-COPY LICENSE /usr/src/container/LICENSE
-COPY README.md /usr/src/container/README.md
+COPY CHANGELOG.md LICENSE README.md build-rules /usr/src/container/
 
 ENV \
     IMAGE_NAME="nfrastack/matrix-proxy" \
     IMAGE_REPO_URL="https://github.com/nfrastack/container-matrix-proxy/"
 
 RUN echo "" && \
+    set -a && \
     BUILD_ENV=" \
                 NGINX_SITE_ENABLED=matrix_proxy \
                 NGINX_CREATE_SAMPLE_HTML=FALSE \
               "\
               && \
-    source /container/base/functions/container/build && \
-    container_build_log image && \
+
+    nfx build log image && \
     sed -i "s|{{NGINX_CLIENT_BODY_BUFFER_SIZE}}|30M|g" /container/data/nginx/templates/server/http-client.template && \
-    package update && \
-    package upgrade && \
-    package cleanup
+    nfx package update && \
+    nfx package upgrade && \
+    nfx package cleanup && \
+    nfx build sbom snapshot
 
 COPY rootfs /
+
 

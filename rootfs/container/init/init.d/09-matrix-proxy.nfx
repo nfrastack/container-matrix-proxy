@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: © 2026 Nfrastack <code@nfrastack.com>
+#
+# SPDX-License-Identifier: MIT
+
+[init]
+name = 09-matrix-proxy
+manifest_version = 1
+run = sequential
+
+[step.main]
+[if:file:/container/state/restart=missing]
+op = call
+func = matrix_proxy_main
+on-fail = exit
+
+[step.synapse]
+[if:file:/container/state/restart=missing]
+[if:HOMESERVER_TYPE=synapse]
+op = call
+func = matrix_proxy_synapse
+on-fail = exit
+
+[step.synapse-admin]
+[if:file:/container/state/restart=missing]
+[if:HOMESERVER_TYPE=synapse]
+[if:ENABLE_SYNAPSE_ADMIN=true]
+op = call
+func = matrix_proxy_synapse_admin
+on-fail = exit
+
+[step.mas]
+[if:file:/container/state/restart=missing]
+[if:ENABLE_PROXY_MAS=true]
+op = call
+func = matrix_proxy_mas
+on-fail = exit
+
+[step.media-repo]
+[if:file:/container/state/restart=missing]
+[if:ENABLE_PROXY_MEDIA_REPO=true]
+op = call
+func = matrix_proxy_media_repo
+on-fail = exit
+
+[step.well-known]
+[if:file:/container/state/restart=missing]
+[if:ENABLE_WELL_KNOWN=true]
+op = call
+func = matrix_proxy_well_known
+on-fail = exit

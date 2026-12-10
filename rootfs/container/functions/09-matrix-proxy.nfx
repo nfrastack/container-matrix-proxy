@@ -1,0 +1,156 @@
+# SPDX-FileCopyrightText: © 2026 Nfrastack <code@nfrastack.com>
+#
+# SPDX-License-Identifier: MIT
+
+[func.matrix_proxy_main]
+[func.matrix_proxy_main.body.require-url]
+op = require
+var = HOMESERVER_URL
+message = Need to set HOMESERVER_URL (URL to your Matrix Homeserver)
+on-fail = exit
+
+[func.matrix_proxy_main.body.render]
+op = render_template
+src = /container/data/nginx/matrix-proxy/10-main.conf
+dest = /container/data/nginx/location/10-matrix_proxy.conf
+vars = HOMESERVER_URL
+on-fail = exit
+
+[func.matrix_proxy_synapse]
+[func.matrix_proxy_synapse.body.render]
+op = render_template
+src = /container/data/nginx/matrix-proxy/homeserver-synapse.conf
+dest = /container/data/nginx/location/11-homeserver-synapse.conf
+vars = HOMESERVER_URL
+on-fail = exit
+
+[func.matrix_proxy_synapse_admin]
+[func.matrix_proxy_synapse_admin.body.header]
+op = write_file
+file = /container/data/nginx/location/12-synapse-admin.conf
+owner = root:root
+mode = 644
+text = location /_synapse/admin {
+text =     proxy_read_timeout 300s;
+text =     proxy_send_timeout 300s;
+text =     proxy_http_version 1.1;
+text =     proxy_set_header Connection "";
+text =     proxy_request_buffering off;
+text =     proxy_buffering off;
+text =     proxy_set_header Host $$host;
+text =     proxy_set_header X-Real-IP $$remote_addr;
+text =     proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+text =     proxy_pass ${HOMESERVER_URL};
+text =     allow 127.0.0.1;
+on-fail = exit
+
+[func.matrix_proxy_synapse_admin.body.allows]
+op = loop
+from = list:${SYNAPSE_ADMIN_ALLOWED_IPS}
+item = ADMINIP
+on-fail = exit
+
+[func.matrix_proxy_synapse_admin.body.allows.body.allow]
+op = write_file
+file = /container/data/nginx/location/12-synapse-admin.conf
+append = true
+owner = root:root
+mode = 644
+text =     allow ${ITEM};
+on-fail = exit
+
+[func.matrix_proxy_synapse_admin.body.footer]
+op = write_file
+file = /container/data/nginx/location/12-synapse-admin.conf
+append = true
+owner = root:root
+mode = 644
+text =     deny all;
+text = }
+on-fail = exit
+
+[func.matrix_proxy_mas]
+[func.matrix_proxy_mas.body.require-url]
+op = require
+var = MAS_URL
+message = Need to set MAS_URL (URL to your Matrix Authentication Service)
+on-fail = exit
+
+[func.matrix_proxy_mas.body.notice]
+op = message
+level = notice
+text = Enabling Proxy to Matrix Authentication Service
+
+[func.matrix_proxy_mas.body.render]
+op = render_template
+src = /container/data/nginx/matrix-proxy/mas.conf
+dest = /container/data/nginx/location/13-mas.conf
+vars = MAS_URL
+on-fail = exit
+
+[func.matrix_proxy_media_repo]
+[func.matrix_proxy_media_repo.body.require-url]
+op = require
+var = MEDIA_REPO_URL
+message = Need to set MEDIA_REPO_URL (URL to your Media Repository)
+on-fail = exit
+
+[func.matrix_proxy_media_repo.body.notice]
+op = message
+level = notice
+text = Enabling Proxy to media repository
+
+[func.matrix_proxy_media_repo.body.render]
+op = render_template
+src = /container/data/nginx/matrix-proxy/media-repo.conf
+dest = /container/data/nginx/location/13-media-repo.conf
+vars = MEDIA_REPO_URL
+on-fail = exit
+
+[func.matrix_proxy_media_repo.body.logout-notice]
+[if:MEDIA_REPO_PROXY_LOGOUT=true]
+op = message
+level = notice
+text = Intercepting Client Logout Requests and forwarding to media repo
+
+[func.matrix_proxy_media_repo.body.render-logout]
+[if:MEDIA_REPO_PROXY_LOGOUT=true]
+op = render_template
+src = /container/data/nginx/matrix-proxy/media-repo_proxy-logout.conf
+dest = /container/data/nginx/location/14-media-repo_proxy-logout.conf
+vars = MEDIA_REPO_URL
+on-fail = exit
+
+[func.matrix_proxy_well_known]
+[func.matrix_proxy_well_known.body.require-client]
+op = require
+var = WELL_KNOWN_CLIENT
+message = Need to set WELL_KNOWN_CLIENT (Client information for .well-known/matrix/client)
+on-fail = exit
+
+[func.matrix_proxy_well_known.body.require-server]
+op = require
+var = WELL_KNOWN_SERVER
+message = Need to set WELL_KNOWN_SERVER (Homeserver information for .well-known/matrix/server)
+on-fail = exit
+
+[func.matrix_proxy_well_known.body.notice]
+op = message
+level = notice
+text = Enabling .well-known serving
+
+[func.matrix_proxy_well_known.body.render-mas]
+[if:WELL_KNOWN_MAS_ISSUER!=]
+op = render_template
+src = /container/data/nginx/matrix-proxy/well-known-mas.conf
+dest = /container/data/nginx/location/15-well-known.conf
+vars = WELL_KNOWN_CLIENT,WELL_KNOWN_SERVER,WELL_KNOWN_MAS_ISSUER
+on-fail = exit
+
+[func.matrix_proxy_well_known.body.render-plain]
+[if:WELL_KNOWN_MAS_ISSUER=]
+op = render_template
+src = /container/data/nginx/matrix-proxy/well-known.conf
+dest = /container/data/nginx/location/15-well-known.conf
+vars = WELL_KNOWN_CLIENT,WELL_KNOWN_SERVER
+on-fail = exit
